@@ -1,26 +1,30 @@
 import React, { useState } from 'react';
 import { UploadArea } from './UploadArea';
 import { PreviewTable } from './PreviewTable';
-import { api } from '../services/api';
-import { Row, UploadSummary } from '../types';
+import {
+  mergeAndDeduplicate,
+  downloadCSV,
+  downloadZIP,
+  splitData,
+  Row,
+  ProcessResult,
+} from '../utils/fileProcessor';
 
 export const FileMerger: React.FC = () => {
   const [processing, setProcessing] = useState(false);
-  const [token, setToken] = useState<string | null>(null);
-  const [preview, setPreview] = useState<Row[]>([]);
-  const [summary, setSummary] = useState<UploadSummary | null>(null);
+  const [data, setData] = useState<Row[]>([]);
+  const [summary, setSummary] = useState<{ totalRows: number; duplicatesRemoved: number } | null>(null);
   const [splitMode, setSplitMode] = useState<'full' | 'chunks' | 'rows'>('full');
   const [splitValue, setSplitValue] = useState<number>(5);
 
   const handleUpload = async (files: File[]) => {
     setProcessing(true);
-    setToken(null);
-    setPreview([]);
+    setData([]);
     setSummary(null);
+
     try {
-      const result = await api.merge(files);
-      setToken(result.token);
-      setPreview(result.preview);
+      const result: ProcessResult = await mergeAndDeduplicate(files);
+      setData(result.data);
       setSummary(result.summary);
     } catch (error: any) {
       alert(error.message);
@@ -30,31 +34,18 @@ export const FileMerger: React.FC = () => {
   };
 
   const handleDownload = async () => {
-    if (!token) return;
-    try {
-      const blob = await api.download({
-        token,
-        splitMode,
-        splitValue: splitMode !== 'full' ? splitValue : undefined
-      });
+    if (data.length === 0) return;
 
-      // Create download link
-      const url = window.URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      if (splitMode === 'full') {
-        link.download = 'merged.csv';
-      } else {
-        link.download = 'chunks.zip';
-      }
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.URL.revokeObjectURL(url);
-    } catch (error: any) {
-      alert(error.message);
+    const chunks = splitData(data, splitMode, splitValue);
+
+    if (splitMode === 'full') {
+      downloadCSV(data, 'merged.csv');
+    } else {
+      await downloadZIP(chunks, 'chunks.zip');
     }
   };
+
+  const preview = data.slice(0, 10);
 
   return (
     <div className="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
@@ -72,7 +63,9 @@ export const FileMerger: React.FC = () => {
       {summary && (
         <div className="mt-6 p-4 bg-green-100 border border-green-400 text-green-700 rounded-md">
           <p className="font-medium">✅ Merge complete</p>
-          <p className="text-sm">Total rows: {summary.totalRows} | Duplicates removed: {summary.duplicatesRemoved}</p>
+          <p className="text-sm">
+            Total rows: {summary.totalRows} | Duplicates removed: {summary.duplicatesRemoved}
+          </p>
         </div>
       )}
 
@@ -83,7 +76,7 @@ export const FileMerger: React.FC = () => {
         </div>
       )}
 
-      {token && (
+      {data.length > 0 && (
         <div className="mt-8 bg-white shadow rounded-lg p-6">
           <h2 className="text-lg font-medium text-gray-900 mb-4">Download Options</h2>
           <div className="space-y-3">

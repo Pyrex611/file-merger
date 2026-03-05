@@ -1,5 +1,5 @@
 import React from 'react';
-import { Row } from '../types';
+import { Row } from '../types'; // or import from fileProcessor if you prefer
 
 interface PreviewTableProps {
   data: Row[];
