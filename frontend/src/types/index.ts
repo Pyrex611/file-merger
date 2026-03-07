@@ -3,12 +3,9 @@ export interface Row {
 }
 
 export interface UploadSummary {
-  totalRows: number;
-  duplicatesRemoved: number;
-}
-
-export interface MergeResponse {
-  token: string;
-  summary: UploadSummary;
-  preview: Row[];
+  fileName: string;         // name of the first file or "Multiple files"
+  fileCount: number;        // number of files uploaded
+  rowCount: number;
+  duplicateCount: number;
+  timestamp: number;        // Date.now()
 }
